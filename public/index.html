@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>NotesHub</title>
+<style>
+*{box-sizing:border-box;font-family:Arial}
+body{background:#f3e8ff;margin:0;padding:20px}
+.card{background:white;max-width:450px;margin:20px auto;padding:25px;border-radius:15px;box-shadow:0 5px 20px #0002}
+h1{text-align:center;color:#7c3aed}
+input,textarea{width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px}
+button{width:100%;padding:12px;background:#7c3aed;color:white;border:none;border-radius:8px;cursor:pointer;font-weight:bold}
+button:hover{background:#5b21b6}
+.note{background:#faf5ff;padding:15px;border-radius:10px;margin:10px 0;border-left:4px solid #7c3aed}
+.note b{font-size:18px}
+.del{background:#ef4444;margin-top:8px;padding:8px}
+.link{color:#7c3aed;cursor:pointer;text-align:center;margin-top:10px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+
+<h1>📚 NotesHub</h1>
+
+<div id="authBox" class="card">
+  <h2 id="authTitle">Login</h2>
+  <input id="name" placeholder="Nav (fakt Register sathi)" class="hidden">
+  <input id="email" placeholder="Email" type="email">
+  <input id="password" placeholder="Password" type="password">
+  <button onclick="doAuth()">Login</button>
+  <p class="link" onclick="toggleAuth()">Register karaycha ahe? Click kar</p>
+  <p id="authMsg" style="color:red;text-align:center"></p>
+</div>
+
+<div id="mainBox" class="card hidden" style="max-width:600px">
+  <h2>Hi, <span id="userName"></span> 👋 <button onclick="logout()" style="width:auto;padding:5px 15px;background:#ef4444;float:right">Logout</button></h2>
+  <input id="title" placeholder="Note cha Title">
+  <input id="subject" placeholder="Subject - ex: Maths">
+  <textarea id="content" placeholder="Note lih..." rows="4"></textarea>
+  <button onclick="addNote()">+ Note Save Kar</button>
+  <hr>
+  <div id="notesList"></div>
+</div>
+
+<script>
+let isLogin = true;
+function toggleAuth(){
+  isLogin = !isLogin;
+  document.getElementById('authTitle').innerText = isLogin ? 'Login' : 'Register';
+  document.querySelector('button').innerText = isLogin ? 'Login' : 'Register';
+  document.getElementById('name').classList.toggle('hidden', isLogin);
+}
+async function doAuth(){
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+  const name = document.getElementById('name').value;
+  const url = isLogin ? '/api/auth/login' : '/api/auth/register';
+  const res = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,password})});
+  const data = await res.json();
+  if(data.token){ localStorage.setItem('token', data.token); localStorage.setItem('name', data.name||name); showMain(); }
+  else { document.getElementById('authMsg').innerText = data.msg || data.message || 'Error aala'; }
+}
+function showMain(){
+  document.getElementById('authBox').classList.add('hidden');
+  document.getElementById('mainBox').classList.remove('hidden');
+  document.getElementById('userName').innerText = localStorage.getItem('name');
+  loadNotes();
+}
+function logout(){ localStorage.clear(); location.reload(); }
+async function loadNotes(){
+  const res = await fetch('/api/notes',{headers:{'Authorization':'Bearer '+localStorage.getItem('token')}});
+  const notes = await res.json();
+  document.getElementById('notesList').innerHTML = notes.map(n=>`<div class="note"><b>${n.title}</b> <small>(${n.subject||''})</small><p>${n.content}</p><button class="del" onclick="delNote('${n._id}')">Delete</button></div>`).join('') || '<p>Aajun notes nahit</p>';
+}
+async function addNote(){
+  const title=document.getElementById('title').value, subject=document.getElementById('subject').value, content=document.getElementById('content').value;
+  await fetch('/api/notes',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.getItem('token')},body:JSON.stringify({title,subject,content})});
+  document.getElementById('title').value=''; document.getElementById('content').value='';
+  loadNotes();
+}
+async function delNote(id){
+  await fetch('/api/notes/'+id,{method:'DELETE',headers:{'Authorization':'Bearer '+localStorage.getItem('token')}});
+  loadNotes();
+}
+if(localStorage.getItem('token')) showMain();
+</script>
+</body>
+</html>
